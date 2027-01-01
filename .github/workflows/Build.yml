@@ -1,0 +1,43 @@
+name: Build Note10+ Kernel with KernelSU Next
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout Kernel Source
+        uses: actions/checkout@v4
+        with:
+          depth: 1
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential ccache curl flex g++-multilib gcc-multilib git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool squashfs-tools xsltproc zip zlib1g-dev python3
+
+      - name: Download Toolchain (Clang)
+        run: |
+          git clone --depth=1 https://github.com toolchain/gcc
+          git clone --depth=1 https://gitlab.com toolchain/clang
+
+      - name: Integrate KernelSU Next (Legacy)
+        run: |
+          rm -rf KernelSU-Next drivers/kernelsu
+          curl -LSs "https://githubusercontent.com" | bash -s legacy
+
+      - name: Configure & Build Kernel
+        run: |
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export PATH="$PWD/toolchain/clang/bin:$PWD/toolchain/gcc/bin:$PATH"
+          make O=out ARCH=arm64 exynos9820-d2s_defconfig
+          ./scripts/config --file out/.config -e CONFIG_KSU -e CONFIG_KPROBES -e CONFIG_KPROBE_EVENTS -e CONFIG_KSU_KPROBE_HOOKS
+          make -j$(nproc) O=out ARCH=arm64 CC=clang CLANG_TRIPLE=aarch64-linux-gnu- CROSS_COMPILE=aarch64-linux-android-
+
+      - name: Upload Kernel Image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Note10Plus-Kernel-Image
+          path: out/arch/arm64/boot/Image

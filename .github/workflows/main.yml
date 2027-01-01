@@ -1,1 +1,26 @@
+name: Sync Kernel
 
+on:
+  workflow_dispatch: # لتشغيل المزامنة يدويًا بضغطة زر
+  schedule:
+    - cron: '0 4 * * *' # أو تلقائيًا كل يوم الساعة 4 صباحًا بتوقيت UTC
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync with upstream
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/UPSTREAM_ORG/KERNEL_REPO.git
+          git fetch upstream main --depth=50
+          git merge --no-edit upstream/main
+          git push origin HEAD:main
